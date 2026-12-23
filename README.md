@@ -16,8 +16,8 @@ A .NET Web API that turns a free-text Indian address into structured JSON using 
 ## Getting started
 
 ```powershell
-git clone https://github.com/<your-username>/AddressParser.git
-cd AddressParser
+git clone https://github.com/<your-username>/IndianAddressParser.git
+cd IndianAddressParser
 ollama pull llama3.2
 dotnet run --launch-profile http
 ```
