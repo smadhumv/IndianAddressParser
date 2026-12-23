@@ -4,45 +4,26 @@ using OllamaSharp;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
-builder.Services.AddControllers();
-
 builder.Services.AddSingleton<IChatClient>(
     new OllamaApiClient(new Uri("http://localhost:11434"), "llama3.2"));
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
-
-app.UseHttpsRedirection();
-
-var summaries = new[]
+else
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+    app.UseHttpsRedirection();
+}
 
 app.MapPost("/parse", async (AddressRequest req, IChatClient chat, CancellationToken ct) =>
 {
+    if (string.IsNullOrWhiteSpace(req.Text))
+        return Results.BadRequest("Address text is required.");
+
     var prompt = $"""
         Parse this Indian address.
         Rules:
@@ -74,16 +55,34 @@ app.MapPost("/parse", async (AddressRequest req, IChatClient chat, CancellationT
         };
     }
 
-    return Results.Ok(address);
+    // Keep only values that really appear in the input
+    string? Clean(string? v)
+    {
+        v = v?.Trim();
+        return string.IsNullOrEmpty(v)
+            || v.Equals("null", StringComparison.OrdinalIgnoreCase)
+            || !req.Text.Contains(v, StringComparison.OrdinalIgnoreCase)
+                ? null
+                : v;
+    }
+
+    address = new Address(
+        Clean(address.Flat), Clean(address.BuildingName), Clean(address.Cross),
+        Clean(address.Road), Clean(address.AreaName), Clean(address.Block),
+        Clean(address.City), Clean(address.State), Clean(address.PostalCode),
+        Clean(address.Country));
+
+    // A real address needs at least two location fields
+    var found = new[] { address.Road, address.AreaName, address.City, address.State, address.PostalCode }
+        .Count(v => v is not null);
+
+    return found >= 2
+        ? Results.Ok(address)
+        : Results.UnprocessableEntity("The text does not look like an address.");
 });
 
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
-
 record AddressRequest(string Text);
-record Address(string? Flat, string? BuildingName, string? Cross, string? Road, string? AreaName, string? Block, string? City, string? State, string? PostalCode, string? Country);
-
+record Address(string? Flat, string? BuildingName, string? Cross, string? Road, string? AreaName,
+    string? Block, string? City, string? State, string? PostalCode, string? Country);
