@@ -1,0 +1,11 @@
+@AddressParser_HostAddress = http://localhost:5226
+
+GET {{AddressParser_HostAddress}}/openapi/v1.json
+Accept: application/json
+
+###
+
+GET {{AddressParser_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
